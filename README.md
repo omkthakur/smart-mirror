@@ -113,3 +113,7 @@ products. In the admin panel:
 4. Delete or hide the samples.
 
 Set `SM_SEED_SAMPLES=0` before first start to begin with an empty catalogue.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The vendored Leffa code (`ai_worker/vendor/`) is also MIT. AI model weights are downloaded at setup and keep their own licences (see AI_MODEL_EVALUATION.md).
