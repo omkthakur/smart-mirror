@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0c0b0a;
+  --color-panel: #161412;
+  --color-panel-2: #1f1c19;
+  --color-line: #2e2a25;
+  --color-ivory: #f4efe6;
+  --color-mute: #a39b8f;
+  --color-faint: #6f685e;
+  --color-gold: var(--accent, #c8a96a);
+  --color-danger: #e0675d;
+  --color-ok: #7fbf8e;
+  --font-display: "Didot", "Bodoni MT", "Playfair Display", "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--color-ink);
+  color: var(--color-ivory);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Kiosk: no text selection / callouts on touch screens */
+.kiosk-root {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(100%);
+  }
+}
+.scan-line {
+  animation: shimmer 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* Admin */
+.admin-input {
+  @apply w-full rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm text-ivory outline-none focus:border-gold;
+}
+.admin-btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-40;
+}
+.admin-btn-ghost {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line px-3 py-2 text-sm text-ivory hover:border-gold disabled:opacity-40;
+}

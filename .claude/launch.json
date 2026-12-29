@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "smart-mirror-backend",
+      "runtimeExecutable": "backend\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--app-dir", "backend", "--host", "0.0.0.0", "--port", "8000"],
+      "port": 8000
+    },
+    {
+      "name": "smart-mirror-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
+      "port": 5173
+    },
+    {
+      "name": "smart-mirror-ai-worker",
+      "runtimeExecutable": "ai_worker\\.venv\\Scripts\\python.exe",
+      "runtimeArgs": ["ai_worker\\server.py"],
+      "port": 8100
+    }
+  ]
+}

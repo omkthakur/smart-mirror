@@ -1,0 +1,29 @@
+# Python
+**/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets & local configuration
+backend/.env
+frontend/.env
+frontend/.env.local
+
+# Runtime data: database, customer photos, uploaded catalogue media, signing key
+backend/data/
+
+# AI worker model weights (~15 GB, downloaded by scripts/download-models.ps1)
+ai_worker/models/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Legacy 3D-avatar implementation archive (kept locally, not part of the active product)
+archive/
+
+# Duplicate of the unpacked ai_worker/vendor/Leffa-main folder
+ai_worker/vendor/leffa-main.zip
+
+# Local Claude Code settings
+.claude/settings.local.json
