@@ -14,6 +14,7 @@ export function FabricPicker() {
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const { start, busy, error } = useStartTryOn();
+  const headStarted = !!state.headStart && state.headStart.garmentId === garment?.id && state.headStart.variantId === variant?.id;
 
   useEffect(() => {
     if (!variant || !state.fabric) {
@@ -74,7 +75,10 @@ export function FabricPicker() {
           <div className="flex flex-1 items-center justify-center" style={{ background: variant.color_hex }}>
             <span className="rounded-full bg-black/50 px-5 py-2 text-[22px]">Original</span>
           </div>
-          <div className="px-6 py-4 text-[26px]">As photographed</div>
+          <div className="px-6 py-4">
+            <div className="text-[26px]">As photographed</div>
+            {headStarted && <div className="text-[21px] text-faint" data-testid="head-start">Already being prepared</div>}
+          </div>
         </button>
         {fabrics.map((f) => (
           <button

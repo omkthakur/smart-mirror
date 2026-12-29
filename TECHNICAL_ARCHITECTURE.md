@@ -86,7 +86,7 @@ The screen state machine lives in `frontend/src/kiosk/state.tsx`, using `useRedu
 | `ai/base.py` | `TryOnAdapter` interface: `status()`, `run(input, progress)`; `TryOnError(retryable)`. |
 | `ai/http_worker.py` | Adapter for local GPU workers (`/health`, `/tryon`). |
 | `ai/fashn.py` | FASHN hosted API adapter (run + poll). |
-| `seed.py`, `sample_assets.py` | On first run: store, the 14 requested categories, and **procedurally drawn** sample garments and swatches, flagged `is_sample` and badged "Sample" in the admin, to be replaced by real product photos. |
+| `seed.py`, `catalog_data.py`, `catalog_art.py`, `sample_assets.py` | On first run: store, the 14 requested categories, sample swatches and the **32-garment "Signature Prints" sample collection**, drawn in code (`catalog_art.py`: garment parts with volume shading, seams and buttons, filled with original prints such as florals, paisley, block print, ikat, bandhani, chikankari-style, brocade, checks and stripes). All flagged `is_sample`. On later starts, if the sample set in the database is from an older release (`SAMPLE_COLLECTION` differs), only the sample garments are replaced; store-added garments are never touched, and nothing is re-added if the store deleted every sample. |
 
 ### Data retention
 
@@ -109,7 +109,10 @@ The screen state machine lives in `frontend/src/kiosk/state.tsx`, using `useRedu
   2. Parse the body and detect pose at 384×512.
   3. Build the garment-agnostic mask (HD or DC variant).
   4. Run DensePose.
-  5. Run Leffa diffusion: 30 steps, guidance 2.5.
+  4b. Clamp the repaint mask to the customer's own silhouette (+~11 px; dresses may flare below the hips) and
+      exclude other people (`ai_worker/preserve.py`).
+  5. Run Leffa diffusion: 15 steps (`SM_LEFFA_STEPS`), guidance 2.5, reference-feature reuse on (`SM_LEFFA_FAST`,
+     Leffa's `ref_acceleration`).
   6. Crop back to the original framing and return a PNG with an `X-Inference-Seconds` header.
 - Errors: a 507 on GPU out-of-memory and a 503 while loading. The backend maps these to retryable job failures.
 

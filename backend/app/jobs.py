@@ -45,14 +45,32 @@ def enqueue(job_id: str) -> None:
     _queue.put(job_id)
 
 
-def _update(job_id: str, **fields) -> None:
+def _update(job_id: str, **fields) -> bool:
+    """Write progress to the job. Returns False (and writes nothing) once the customer has cancelled it."""
     with SessionLocal() as db:
         job = db.get(TryOnJob, job_id)
-        if job is None:
-            return
+        if job is None or job.status == "cancelled":
+            return False
         for k, v in fields.items():
             setattr(job, k, v)
         db.commit()
+        return True
+
+
+def cancel(db, job: TryOnJob) -> None:
+    """Cancel a queued or running job. A running generation cannot be interrupted on the GPU, so it finishes and its
+    result is discarded instead of being kept (see process())."""
+    if job.status in ("queued", "preparing", "generating", "finishing"):
+        job.status, job.stage_message, job.finished_at = "cancelled", "Cancelled", utcnow()
+        db.commit()
+
+
+def _discard(rel: str | None) -> None:
+    if rel:
+        try:
+            private_path(rel).unlink(missing_ok=True)
+        except OSError:
+            log.warning("could not delete discarded file %s", rel)
 
 
 def prepare_garment_image(variant: GarmentVariant, fabric: Fabric | None) -> Image.Image:
@@ -94,7 +112,9 @@ def process(job_id: str) -> None:
             _update(job_id, stage_message=f"Applying fabric “{fabric.name}” to the garment")
         garment = prepare_garment_image(variant, fabric)
         garment_rel = save_private_image(garment, session_id, f"garment_{job_id}", png=True)
-        _update(job_id, garment_input_path=garment_rel, status="generating", stage_message=f"Generating with {adapter.label}")
+        if not _update(job_id, garment_input_path=garment_rel, status="generating", stage_message=f"Generating with {adapter.label}"):
+            _discard(garment_rel)
+            return
 
         def progress(msg: str) -> None:
             _update(job_id, stage_message=msg)
@@ -105,7 +125,11 @@ def process(job_id: str) -> None:
         meta = dict(out.meta)
         meta["total_seconds"] = round(time.perf_counter() - started, 2)
         meta["fabric_applied"] = fabric is not None
-        _update(job_id, status="succeeded", stage_message="Done", result_path=result_rel, result_meta=meta, finished_at=utcnow())
+        if not _update(job_id, status="succeeded", stage_message="Done", result_path=result_rel, result_meta=meta, finished_at=utcnow()):
+            _discard(result_rel)
+            _discard(garment_rel)
+            log.info("job %s was cancelled while generating; result discarded", job_id)
+            return
         log.info("job %s succeeded in %.1fs", job_id, meta["total_seconds"])
     except TryOnError as e:
         _fail(job_id, str(e), retryable=e.retryable)
@@ -115,8 +139,9 @@ def process(job_id: str) -> None:
 
 
 def _fail(job_id: str, message: str, *, retryable: bool) -> None:
-    _update(job_id, status="failed", error=message, stage_message="Failed", finished_at=utcnow(),
-            result_meta={"retryable": retryable})
+    if not _update(job_id, status="failed", error=message, stage_message="Failed", finished_at=utcnow(),
+            result_meta={"retryable": retryable}):
+        return
     log_event("error", "tryon", f"Job {job_id}: {message}")
 
 

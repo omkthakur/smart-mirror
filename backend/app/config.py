@@ -60,6 +60,8 @@ class Settings:
     max_upload_mb: int
     tryon_provider: str
     leffa_worker_url: str
+    leffa_steps: int
+    leffa_fast: bool
     catvton_worker_url: str
     fashn_api_key: str
     fashn_base_url: str
@@ -99,6 +101,8 @@ def get_settings() -> Settings:
         max_upload_mb=int(_env("SM_MAX_UPLOAD_MB", "15")),
         tryon_provider=_env("SM_TRYON_PROVIDER", "leffa").lower(),
         leffa_worker_url=_env("SM_LEFFA_WORKER_URL", "http://127.0.0.1:8100").rstrip("/"),
+        leffa_steps=max(10, min(60, int(_env("SM_LEFFA_STEPS", "15")))),
+        leffa_fast=_env("SM_LEFFA_FAST", "true").lower() in ("1", "true", "yes", "on"),
         catvton_worker_url=_env("SM_CATVTON_WORKER_URL").rstrip("/"),
         fashn_api_key=_env("SM_FASHN_API_KEY"),
         fashn_base_url=_env("SM_FASHN_BASE_URL", "https://api.fashn.ai/v1").rstrip("/"),

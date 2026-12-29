@@ -30,7 +30,7 @@ export function Garments() {
   const { state, dispatch, go } = useKiosk();
   const [detail, setDetail] = useState<Garment | null>(state.garment);
   const [variant, setVariant] = useState<Variant | null>(state.variant);
-  const { start, busy, error } = useStartTryOn();
+  const { start, headStart, busy, error } = useStartTryOn();
   const store = state.config?.store;
   const garments = (state.catalog?.garments ?? []).filter((g) => g.category_id === state.category?.id);
   const fabricsFor = (g: Garment) => (state.catalog?.fabrics ?? []).filter((f) => g.fabric_ids.includes(f.id));
@@ -103,6 +103,8 @@ export function Garments() {
                     variant="ghost"
                     onClick={() => {
                       dispatch({ type: 'garment', garment: detail, variant });
+                      // Begin generating the garment as photographed while the customer looks at fabrics.
+                      void headStart(detail, variant);
                       go('fabric');
                     }}
                     data-testid="choose-fabric"

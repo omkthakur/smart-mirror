@@ -224,6 +224,14 @@ def retry_job(job_id: str, session: KioskSession = Depends(require_session), db:
     return job_dict(job, position=jobs.queue_position(db, job))
 
 
+@router.post("/jobs/{job_id}/cancel")
+def cancel_job(job_id: str, session: KioskSession = Depends(require_session), db: Session = Depends(get_db)):
+    """Used when a try-on started early (while the customer browsed fabrics) is no longer wanted."""
+    job = _own_job(job_id, session, db)
+    jobs.cancel(db, job)
+    return job_dict(job)
+
+
 class SaveBody(BaseModel):
     saved: bool = True
 

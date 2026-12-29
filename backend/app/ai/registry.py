@@ -15,7 +15,7 @@ def all_adapters() -> dict[str, TryOnAdapter]:
     return {
         "leffa": HttpWorkerAdapter(
             name="leffa", label="Leffa (local GPU)", url=s.leffa_worker_url,
-            licence="MIT (code and weights)", commercial_use=True, steps=30,
+            licence="MIT (code and weights)", commercial_use=True, steps=s.leffa_steps, fast=s.leffa_fast,
         ),
         "catvton": HttpWorkerAdapter(
             name="catvton", label="CatVTON (local GPU, evaluation only)", url=s.catvton_worker_url,

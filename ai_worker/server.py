@@ -4,7 +4,9 @@ Runs as a separate process with its own Python environment (PyTorch + CUDA) so t
 Protocol (consumed by backend/app/ai/http_worker.py):
 
     GET  /health -> {"ready", "loading", "model", "device", "vram_gb", "error", "licence", ...}
-    POST /tryon  multipart: person, garment (images), category (upper_body|lower_body|dresses), steps, seed
+    POST /tryon  multipart: person, garment (images), category (upper_body|lower_body|dresses), steps, seed,
+                 fast (1 = reuse the garment features across denoising steps, Leffa's ref_acceleration),
+                 preserve (1 = keep the customer's body outline, face and background; see preserve.py)
                  -> image/png (header X-Inference-Seconds)
 
 Leffa ships two try-on checkpoints: VITON-HD (upper-body garments) and DressCode (upper, lower, dresses).
@@ -32,6 +34,8 @@ LEFFA_SRC = Path(os.environ.get("LEFFA_SRC", HERE / "vendor" / "Leffa-main"))
 CKPT = Path(os.environ.get("LEFFA_CKPT", HERE / "models" / "leffa"))
 sys.path.insert(0, str(LEFFA_SRC))
 sys.path.insert(0, str(LEFFA_SRC / "3rdparty"))  # vendored detectron2 / densepose / SCHP
+sys.path.insert(0, str(HERE))
+import preserve as preserve_body  # noqa: E402
 
 W, H = 768, 1024
 log = logging.getLogger("leffa_worker")
@@ -129,7 +133,8 @@ class LeffaService:
             self.loading = False
 
     # ------------------------------------------------------------------ inference
-    def tryon(self, person: Image.Image, garment: Image.Image, category: str, steps: int, seed: int) -> tuple[Image.Image, dict]:
+    def tryon(self, person: Image.Image, garment: Image.Image, category: str, steps: int, seed: int,
+              fast: bool = True, preserve: bool = True) -> tuple[Image.Image, dict]:
         from leffa.transform import LeffaTransform
         from leffa_utils.utils import get_agnostic_mask_dc, get_agnostic_mask_hd, resize_and_center
 
@@ -145,6 +150,9 @@ class LeffaService:
             else:
                 mask = get_agnostic_mask_dc(parse, keypoints, category)
             mask = mask.resize((W, H))
+            if preserve:
+                # do not let the model paint a body wider than the customer's own outline; see preserve.py
+                mask = preserve_body.tighten_mask(mask, parse, category)
             arr = np.array(person)
             if model_type == "hd":
                 densepose = Image.fromarray(self.densepose.predict_seg(arr)[:, :, ::-1])
@@ -154,15 +162,18 @@ class LeffaService:
             t_pre = time.perf_counter() - t0
             inf = self._activate(model_type)
             data = LeffaTransform()({"src_image": [person], "ref_image": [garment_c], "mask": [mask], "densepose": [densepose]})
-            out = inf(data, ref_acceleration=False, num_inference_steps=steps, guidance_scale=2.5, seed=seed, repaint=False)
+            out = inf(data, ref_acceleration=fast, num_inference_steps=steps, guidance_scale=2.5, seed=seed, repaint=False)
             if self.device == "cuda":
                 torch.cuda.synchronize()
-        gen = out["generated_image"][0]
+            gen = out["generated_image"][0]
+            if preserve:
+                # copy every pixel outside the repaint area back from the original photo; see preserve.py
+                gen = preserve_body.composite(person, gen, mask)
         gen = gen.crop(box)
         total = time.perf_counter() - t0
         self.stats = {"runs": self.stats["runs"] + 1, "last_seconds": round(total, 2)}
         meta = {"model": f"Leffa {'VITON-HD' if model_type == 'hd' else 'DressCode'}", "preprocess_seconds": round(t_pre, 2),
-                "inference_seconds": round(total, 2), "steps": steps}
+                "inference_seconds": round(total, 2), "steps": steps, "fast": fast, "preserve_body": preserve}
         return gen, meta
 
 
@@ -201,7 +212,8 @@ def health():
 
 @app.post("/tryon")
 async def tryon(person: UploadFile = File(...), garment: UploadFile = File(...), category: str = Form("upper_body"),
-                steps: int = Form(30), seed: int = Form(42)):
+                steps: int = Form(15), seed: int = Form(42), fast: int = Form(1),
+                preserve: int = Form(1)):
     if not service.ready:
         raise HTTPException(503, service.error or "Model is still loading")
     if category not in ("upper_body", "lower_body", "dresses"):
@@ -215,7 +227,7 @@ async def tryon(person: UploadFile = File(...), garment: UploadFile = File(...),
     import anyio
 
     try:
-        img, meta = await anyio.to_thread.run_sync(service.tryon, p, g, category, steps, seed)
+        img, meta = await anyio.to_thread.run_sync(service.tryon, p, g, category, steps, seed, bool(fast), bool(preserve))
     except torch.cuda.OutOfMemoryError as e:
         torch.cuda.empty_cache()
         raise HTTPException(507, "GPU out of memory during generation") from e

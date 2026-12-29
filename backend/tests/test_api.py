@@ -146,6 +146,32 @@ def test_failed_job_retry(client, session_with_photo, use_double):
     assert client.post(f"/api/jobs/{j['id']}/retry", headers=session_with_photo).status_code == 409
 
 
+def test_cancel_running_job_discards_result(client, session_with_photo, use_double):
+    """An early-started try-on the customer no longer wants: the GPU run finishes but nothing is kept."""
+    import threading
+    g, _ = first_garment(client)
+    use_double.started.clear()
+    use_double.gate = threading.Event()
+    try:
+        r = client.post("/api/sessions/me/tryon", headers=session_with_photo, json={"garment_id": g["id"], "variant_id": g["variants"][0]["id"]})
+        jid = r.json()["id"]
+        assert use_double.started.wait(10)
+        c = client.post(f"/api/jobs/{jid}/cancel", headers=session_with_photo)
+        assert c.status_code == 200 and c.json()["status"] == "cancelled"
+    finally:
+        use_double.gate.set()
+        use_double.gate = None
+    assert jobs.wait_idle(10)
+    j = client.get(f"/api/jobs/{jid}", headers=session_with_photo).json()
+    assert j["status"] == "cancelled"
+    assert client.get(f"/api/jobs/{jid}/result", headers=session_with_photo).status_code == 404
+    # cancelling a finished job is a no-op, and other sessions cannot cancel it
+    jid2 = _make_look(client, session_with_photo)
+    assert client.post(f"/api/jobs/{jid2}/cancel", headers=session_with_photo).json()["status"] == "succeeded"
+    other = {"X-Session-Token": client.post("/api/sessions").json()["token"]}
+    assert client.post(f"/api/jobs/{jid2}/cancel", headers=other).status_code == 404
+
+
 # ---------------------------------------------------------------------------- sharing & deletion
 
 
@@ -300,3 +326,30 @@ def test_admin_catalog_crud(client, admin):
     assert client.delete(f"/api/admin/garments/{gid}", headers=admin).status_code == 204
     assert client.delete(f"/api/admin/fabrics/{fid}", headers=admin).status_code == 204
     assert client.delete(f"/api/admin/categories/{cid}", headers=admin).status_code == 204
+
+
+def test_sample_catalogue_refresh_keeps_store_garments(client):
+    """An older sample set is swapped for the current one; garments the store added are never touched."""
+    from sqlalchemy import select
+
+    from app.catalog_data import GARMENTS, SAMPLE_COLLECTION
+    from app.db import SessionLocal
+    from app.models import Category, Garment, Store
+    from app.seed import refresh_sample_garments
+
+    with SessionLocal() as db:
+        store = db.scalar(select(Store))
+        samples = db.scalars(select(Garment).where(Garment.is_sample.is_(True))).all()
+        assert len(samples) == len(GARMENTS) and all(g.collection == SAMPLE_COLLECTION for g in samples)
+        assert all(len(g.variants) >= 2 for g in samples)
+        assert refresh_sample_garments(db, store) == 0           # already current: nothing happens
+        cat = db.scalar(select(Category).where(Category.slug == "shirts"))
+        db.add(Garment(store_id=store.id, category_id=cat.id, name="Store's own shirt", is_sample=False))
+        old = samples[0]
+        old.collection = "Sample collection"                    # pretend the samples are from an older release
+        db.commit()
+        old_id = old.id
+        assert refresh_sample_garments(db, store) == len(GARMENTS)
+        assert db.get(Garment, old_id) is None
+        assert db.scalar(select(Garment).where(Garment.name == "Store's own shirt")) is not None
+        assert len(db.scalars(select(Garment).where(Garment.is_sample.is_(True))).all()) == len(GARMENTS)

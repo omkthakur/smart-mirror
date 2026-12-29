@@ -69,3 +69,40 @@ what the model receives.
 | "Finish" needed to keep shared looks but delete everything else | `DELETE /api/sessions/me?keep_shared=true` deletes the original photo, garment inputs and unshared results; the janitor keeps sessions that have a live link |
 | Welcome screen "offline" notice overlapped the steps | Tightened vertical rhythm |
 | Admin grid cards too narrow at laptop widths | Auto-fill grid columns |
+
+## 2026-12-29 – Faster try-ons
+- **Decision:** default Leffa to 15 denoising steps with reference-feature reuse (`ref_acceleration`) instead of 30
+  steps without it. Measured ~15 s instead of ~38–44 s per look with no visible quality loss on a T-shirt, kurta, jeans
+  and a tartan-fabric shirt. Configurable with `SM_LEFFA_STEPS` and `SM_LEFFA_FAST` in `backend/.env`.
+- **Early start:** opening the fabric screen starts the garment "as photographed" in the background. "Try it on" without a
+  fabric reuses that job; choosing a fabric cancels it via the new `POST /api/jobs/{id}/cancel`. A job cancelled while on
+  the GPU runs to completion (diffusion cannot be interrupted) and its files are deleted instead of kept.
+- Files: `ai_worker/server.py`, `backend/app/{config.py,jobs.py,routes/kiosk.py,ai/http_worker.py,ai/registry.py}`,
+  `backend/.env.example`, `frontend/src/kiosk/{state.tsx,screens/useStartTryOn.ts,screens/Garments.tsx,screens/FabricPicker.tsx}`,
+  `frontend/src/api/client.ts`, tests.
+- Not done: the Gemini engine for sarees/lehengas is a separate, untracked prototype (`gemini-mirror/`) and needs
+  billing; it is not wired into this app.
+
+## 2026-12-29 – Keep the customer's real body shape
+- **Problem:** results made a slim customer look heavier and lost bracelets; a person in the background was garbled.
+- **Tried first:** parse the generated image and paste the original arms back outside the new garment. Rejected: where
+  the AI moved or reshaped an arm, the pasted arm clashed with the new sleeve (see-through edges), and the torso stayed bulky.
+- **Fix:** `ai_worker/preserve.py` clamps Leffa's repaint mask to the main person's silhouette before inference and
+  copies every pixel outside the mask back afterwards. Dresses: tight above the hip line, ~60 px flare allowed below
+  it (a uniform ~38 px margin produced a haze beside the shoulders).
+- Files: `ai_worker/preserve.py` (new), `ai_worker/server.py`, `backend/tests/test_preserve.py` (new).
+
+## 2026-12-30 – Printed sample catalogue
+- **Request:** better-looking clothes with good prints, about 30 options. The user chose free in-code artwork over
+  paid AI-generated product photos.
+- **New:** `backend/app/catalog_art.py` draws garments from parts (body, sleeves, collars, cuffs, ribbing, borders)
+  with volume shading, folds, seams, top-stitching, buttons, zips and rivets, filled with original procedural prints
+  (floral, ditsy, tropical, paisley, block print, ikat, bandhani, chikankari-style, brocade, polka, geometric, Breton,
+  pinstripe, madras, glen check, denim). Tops are widened and shortened to real product proportions.
+  `backend/app/catalog_data.py` lists 32 garments in 11 categories with 2–3 colourways each ("Signature Prints").
+- **Rollout:** `seed()` now replaces an older sample set on existing installs (keyed by `SAMPLE_COLLECTION`); store
+  garments are untouched. The live database was backed up first and refreshed.
+- **AI testing found:** (1) a sleeveless Nehru jacket comes out with bare arms, so it was dropped; (2) Leffa's dress mask
+  can miss the shoulders of the customer's current top, and body-preserve then pasted the old top back. `preserve.py`
+  now always repaints the customer's current clothing. A wider sleeve allowance for dresses was tried and reverted (worse).
+- Files: `backend/app/{catalog_art.py,catalog_data.py,seed.py}`, `ai_worker/preserve.py`, `backend/tests/{test_api.py,test_preserve.py}`.

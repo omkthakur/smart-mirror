@@ -8,6 +8,13 @@ export interface Look {
   resultUrl: string | null; // object URL of the generated image
 }
 
+/** A try-on started early, while the customer browses fabrics, for the garment "as photographed". */
+export interface HeadStart {
+  garmentId: number;
+  variantId: number;
+  jobId: string;
+}
+
 export interface KioskState {
   screen: Screen;
   config: KioskConfig | null;
@@ -20,6 +27,7 @@ export interface KioskState {
   variant: Variant | null;
   fabric: Fabric | null;
   activeJobId: string | null;
+  headStart: HeadStart | null;
   looks: Look[];
   currentLookId: string | null;
 }
@@ -36,6 +44,7 @@ const initial: KioskState = {
   variant: null,
   fabric: null,
   activeJobId: null,
+  headStart: null,
   looks: [],
   currentLookId: null,
 };
@@ -49,6 +58,7 @@ type Action =
   | { type: 'garment'; garment: Garment; variant: Variant }
   | { type: 'fabric'; fabric: Fabric | null }
   | { type: 'job'; jobId: string }
+  | { type: 'headStart'; headStart: HeadStart | null }
   | { type: 'look'; look: Look }
   | { type: 'updateJob'; job: Job }
   | { type: 'showLook'; jobId: string }
@@ -71,7 +81,9 @@ function reducer(s: KioskState, a: Action): KioskState {
     case 'fabric':
       return { ...s, fabric: a.fabric };
     case 'job':
-      return { ...s, activeJobId: a.jobId, screen: 'generating' };
+      return { ...s, activeJobId: a.jobId, screen: 'generating', headStart: s.headStart?.jobId === a.jobId ? null : s.headStart };
+    case 'headStart':
+      return { ...s, headStart: a.headStart };
     case 'look': {
       const others = s.looks.filter((l) => l.job.id !== a.look.job.id);
       return { ...s, looks: [...others, a.look], currentLookId: a.look.job.id, screen: 'result' };

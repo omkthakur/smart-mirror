@@ -52,6 +52,7 @@ export const kioskApi = {
   startTryOn: (token: string, body: { garment_id: number; variant_id: number; fabric_id: number | null }) =>
     request<Job>('/api/sessions/me/tryon', { method: 'POST', body: JSON.stringify(body) }, token),
   job: (token: string, id: string) => request<Job>(`/api/jobs/${id}`, {}, token),
+  cancel: (token: string, id: string) => request<Job>(`/api/jobs/${id}/cancel`, { method: 'POST' }, token),
   retry: (token: string, id: string) => request<Job>(`/api/jobs/${id}/retry`, { method: 'POST' }, token),
   save: (token: string, id: string, saved: boolean) =>
     request<Job>(`/api/jobs/${id}/save`, { method: 'POST', body: JSON.stringify({ saved }) }, token),

@@ -72,4 +72,13 @@ describe('kiosk reducer', () => {
     expect(s.looks.find((l) => l.job.id === 'j2')!.job.saved).toBe(false);
     expect(s.currentLookId).toBe('j2');
   });
+  it('using a head-start job consumes it; starting a different job keeps it until cancelled', () => {
+    const hs = { garmentId: 1, variantId: 2, jobId: 'early' };
+    let s = kioskReducer(kioskInitialState, { type: 'headStart', headStart: hs });
+    expect(kioskReducer(s, { type: 'job', jobId: 'other' }).headStart).toEqual(hs);
+    s = kioskReducer(s, { type: 'job', jobId: 'early' });
+    expect(s.headStart).toBeNull();
+    expect(s.activeJobId).toBe('early');
+    expect(kioskReducer({ ...s, headStart: hs }, { type: 'reset' }).headStart).toBeNull();
+  });
 });

@@ -40,7 +40,7 @@ Status: ✅ implemented and verified · 🟡 implemented, partially verified or 
 |---|---|---|
 | Model evaluation (licences, hardware, capabilities) | ✅ | AI_MODEL_EVALUATION.md |
 | Modular adapter (leffa / catvton / fashn), no mock adapter | ✅ | pytest (unavailable provider fails honestly) |
-| Local Leffa GPU worker, upper body (VITON-HD) | ✅ | Real inference, about 40 s per image on the RTX 4060 |
+| Local Leffa GPU worker, upper body (VITON-HD) | ✅ | Real inference, about 15 s per image on the RTX 4060 (15 steps + reference reuse; was ~40 s at 30 steps) |
 | Leffa lower body and dresses (DressCode) | see TEST_REPORT.md | |
 | Fabric transfer before inference | ✅ | Tartan shirt generated in the browser end to end |
 | FASHN hosted adapter | ⛔ | Implemented, **untested**: needs a paid API key from the store (`SM_FASHN_API_KEY`) |
@@ -65,10 +65,19 @@ Status: ✅ implemented and verified · 🟡 implemented, partially verified or 
 | Branding and kiosk settings, logo | ✅ | pytest (branding); logo upload not exercised in the browser |
 | Multi-store administration UI | ⬜ | The data model has `store_id`; the UI is single-store |
 
+## Sample catalogue (2026-12-30)
+| Task | Status | Evidence / notes |
+|---|---|---|
+| 32 printed sample garments across 11 categories, 2–3 colourways each | ✅ | Contact sheet reviewed; loaded into the live DB |
+| Printed garments try on with the real AI | ✅ | 21 garments tried on 3 people (prints, stripes, checks transfer well) |
+| Old sample set replaced automatically on existing installs | ✅ | pytest `test_sample_catalogue_refresh_keeps_store_garments` |
+| Kiosk browse → detail → try-on with a printed kurta | ✅ | Browser, real Leffa |
+| Sarees / lehengas samples | ⬜ | Not drawable as flat art; need real photos |
+
 ## Phase 7 – Testing and docs
 | Task | Status | Evidence / notes |
 |---|---|---|
-| Backend pytest | ✅ | 25 passed |
+| Backend pytest | ✅ | 31 passed |
 | Frontend tsc, vitest, build | ✅ | 11 passed; build OK |
 | Real end-to-end journeys | ✅ | Browser + API, real Leffa |
 | Documentation set | ✅ | README, PROJECT_PLAN, TECHNICAL_ARCHITECTURE, AI_MODEL_EVALUATION, TEST_REPORT, DEVELOPMENT_LOG |
@@ -77,7 +86,7 @@ Status: ✅ implemented and verified · 🟡 implemented, partially verified or 
 1. **Pose:** VITON-HD expects a front-facing person. A three-quarter or side pose noticeably reduces colour fidelity (navy came out periwinkle). The capture screen instructs customers to face the screen; there is no automatic pose check yet.
 2. **Long upper garments:** with the `upper_body` class, the mask stops at the waist, so kurtas, sherwanis and long jackets come out hip-length. See TEST_REPORT.md for the DressCode comparison.
 3. **Ethnic and draped wear** (sarees, lehengas, dupattas) is outside the training data of all public models; quality must be validated per garment.
-4. **Sample catalogue** artwork is procedural and crude (for example, the blazer loses its lapels). Real product photos are needed for representative quality.
-5. **Speed:** about 40 s per image on a laptop RTX 4060 at 30 steps; one image at a time (FIFO).
+4. **Sample catalogue** artwork is drawn in code: 32 printed garments that look like flat illustrations, not photographs. The AI transfers the prints well (see TEST_REPORT.md), but blazers come out as fitted tops without lapels, and sarees and lehengas have no samples at all (a flat drawing cannot show drape). Real product photos give the best results.
+5. **Speed:** about 15 s per image on a laptop RTX 4060 (15 steps, `SM_LEFFA_STEPS`); one image at a time (FIFO). The garment "as photographed" starts generating as soon as the customer opens the fabric screen; choosing a fabric cancels it, but if it is already on the GPU the fabric look waits for it (up to ~15 s extra).
 6. **Windows Smart App Control** blocked the optional `kernels` package's native DLL. It was removed from the worker venv; it is not needed. The security setting was not changed.
 7. Python 3.14 is the only interpreter on the test PC; OpenCV 4 has no wheel for it, so OpenCV 5 is used (see item 2 of Phase 3).

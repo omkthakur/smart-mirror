@@ -19,9 +19,10 @@ from .base import ProgressFn, ProviderStatus, TryOnAdapter, TryOnError, TryOnInp
 class HttpWorkerAdapter(TryOnAdapter):
     kind = "local-gpu"
 
-    def __init__(self, *, name: str, label: str, url: str, licence: str, commercial_use: bool, steps: int = 30):
+    def __init__(self, *, name: str, label: str, url: str, licence: str, commercial_use: bool, steps: int = 30,
+                 fast: bool = False):
         self.name, self.label, self.url = name, label, url
-        self.licence, self.commercial_use, self.steps = licence, commercial_use, steps
+        self.licence, self.commercial_use, self.steps, self.fast = licence, commercial_use, steps, fast
 
     def _health(self) -> dict:
         r = httpx.get(f"{self.url}/health", timeout=3)
@@ -51,7 +52,8 @@ class HttpWorkerAdapter(TryOnAdapter):
             "person": ("person.png", to_png_bytes(inp.person), "image/png"),
             "garment": ("garment.png", to_png_bytes(inp.garment), "image/png"),
         }
-        data = {"category": inp.tryon_class, "steps": str(self.steps), "seed": str(inp.seed if inp.seed is not None else 42)}
+        data = {"category": inp.tryon_class, "steps": str(self.steps), "seed": str(inp.seed if inp.seed is not None else 42),
+                "fast": "1" if self.fast else "0"}
         t0 = time.perf_counter()
         try:
             r = httpx.post(f"{self.url}/tryon", files=files, data=data, timeout=httpx.Timeout(900, connect=5))
@@ -71,5 +73,6 @@ class HttpWorkerAdapter(TryOnAdapter):
             "inference_seconds": float(r.headers.get("x-inference-seconds", "0") or 0),
             "roundtrip_seconds": round(time.perf_counter() - t0, 2),
             "steps": self.steps,
+            "fast": self.fast,
         }
         return TryOnOutput(img, meta)

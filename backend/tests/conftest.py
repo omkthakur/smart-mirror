@@ -9,6 +9,7 @@ import io
 import os
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 import pytest
@@ -46,12 +47,17 @@ class TestDoubleAdapter(TryOnAdapter):
     def __init__(self) -> None:
         self.fail_next: TryOnError | None = None
         self.calls: list[TryOnInput] = []
+        self.started = threading.Event()  # set when run() begins
+        self.gate: threading.Event | None = None  # when set by a test, run() waits for it (simulates a slow GPU)
 
     def status(self) -> ProviderStatus:
         return ProviderStatus(self.name, self.label, True, "test", self.licence, False, self.kind)
 
     def run(self, inp: TryOnInput, progress) -> TryOnOutput:  # noqa: ANN001
         self.calls.append(inp)
+        self.started.set()
+        if self.gate is not None:
+            self.gate.wait(10)
         progress("Test double running")
         if self.fail_next is not None:
             err, self.fail_next = self.fail_next, None

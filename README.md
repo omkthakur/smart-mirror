@@ -68,7 +68,7 @@ kiosk in your default browser. Double-click `Stop-SmartMirror.bat` to stop every
 
 | Service | Address | Notes |
 |---|---|---|
-| AI worker | 127.0.0.1:8100 | About 40 s to load the model |
+| AI worker | 127.0.0.1:8100 | About 40 s to load the model; then ~15 s per look |
 | Backend | 0.0.0.0:8000 | API docs at `/api/docs` |
 | Kiosk, this PC | http://localhost:5173 | Kiosk at `/`, admin at `/admin` |
 | Kiosk, phones/tablets | https://&lt;PC's Wi-Fi IP&gt;:5174 | Self-signed certificate: tap *Advanced → Proceed* once |
